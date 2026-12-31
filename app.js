@@ -64,7 +64,7 @@ function vAssets(){
   <div><section><div class="hd"><h2>전체 자산 흐름</h2></div><div class="flow" id="flow"></div></section><section data-c="snaps" data-d="${esc(snap)}"><div class="hd"><h2>메모</h2></div><textarea data-f="note" aria-label="메모">${esc(d.note)}</textarea></section></div></div>${form}`}
 function vPlans(){return`<h1>저축계획</h1><p class="mut">끝난 단계는 체크하면 진하게 칠해져요.</p><div class="plans">${plans().map(id=>{const d=S.plans[id];return`<section><div class="hd" data-c="plans" data-d="${esc(id)}"><input data-f="title" aria-label="계획 이름" value="${esc(d.title)}"><span>${cnt(d.rows)}</span></div>${list('plans',id,'rows',d.rows,'sv')}<div data-c="plans" data-d="${esc(id)}" style="margin-top:6px"><textarea data-f="note" aria-label="메모" placeholder="메모" style="min-height:52px">${esc(d.note)}</textarea></div><div class="act"><button data-a="deldoc" data-c="plans" data-d="${esc(id)}">계획 삭제</button></div></section>`}).join('')}</div><div class="act"><button class="pri" data-a="newplan">+ 계획 추가</button></div>`}
 const age=()=>{const l=S.settings.main?.lastBackup;return l?Math.round((new Date(today())-new Date(l))/864e5):null};
-const every=()=>+(S.settings.main?.every||7);
+const every=()=>+(S.settings.main?.every||30);
 function vBackup(){const a=age();return`<h1>${a===null?'아직 백업하지 않았어요':a===0?'오늘 백업했어요':`마지막 백업은 ${a}일 전이에요`}</h1><p>기록은 지금 쓰는 이 브라우저에만 있어요. 방문 기록이나 사이트 데이터를 지우면 함께 사라지니 엑셀 백업을 꼭 받아 두세요.</p>
   <div class="cols" style="margin-top:24px"><section><div class="hd"><h2>엑셀로 내려받기</h2></div><p>달마다 시트 하나씩, 자산과 저축계획까지 담아요. 완료한 항목은 진한 배경색으로 칠해요.</p><div class="act"><button class="pri" data-a="xlsx">엑셀 백업 받기</button><label class="fld">백업 알림<select id="every" data-every>${[[7,'매주'],[14,'2주마다'],[30,'매달'],[90,'3달마다']].map(([v,t])=>`<option value="${v}" ${v===every()?'selected':''}>${t}</option>`).join('')}</select></label></div><p class="mut" id="msg">${esc(note)}</p></section>
   <section><div class="hd"><h2>백업에서 되돌리기</h2></div><p>이 앱에서 받은 파일로 되살려요. 내려받은 엑셀에서 직접 고친 내용은 반영되지 않아요.</p><div class="act"><label class="file" for="file">백업 파일 고르기</label><input type="file" id="file" accept=".xlsx" style="position:absolute;opacity:0;width:1px;min-height:1px"></div>
@@ -139,7 +139,7 @@ async function copyMonth(){
   const rows=[[kn(mon)],['월급',c.pay],[],...L('나갈 돈(만원)',d.items),['총 나갈 돈',c.fix],[],...L('저축(만원)',d.saves),['총 저축',c.sv],['저축 가능',c.avail],['남는 돈',c.left],[],['주고받을 돈(원)','금액','구분','비고','완료'],...d.ledger.map(x=>[x.name,x.amt,{in:'받을 돈',out:'줄 돈',later:'다음 달에 받을 돈'}[x.dir||'in'],x.memo,x.done?'완료':''])];
   // 5/5 같은 비고가 엑셀에서 날짜로 바뀌지 않게 ="5/5"로 넣음
   const cell=v=>{v=String(v??'').replace(/[\t\r\n]+/g,' ');return/^\d+\/\d+$/.test(v)||(/^[=+@-]/.test(v)&&isNaN(v))?`="${v.replace(/"/g,'""')}"`:v};
-  try{await navigator.clipboard.writeText(rows.map(r=>r.map(cell).join('\t')).join('\n'));toast('복사했어요. 엑셀이나 구글 시트에 붙여넣으세요.')}catch{toast('복사하지 못했어요. 백업 화면에서 엑셀로 받아 주세요.')}}
+  try{await navigator.clipboard.writeText(rows.map(r=>r.map(cell).join('\t')).join('\n'));S.settings.main={...S.settings.main,lastBackup:today()};save('settings','main',0);render(true);toast('복사했어요. 엑셀이나 구글 시트에 붙여넣으세요.')}catch{toast('복사하지 못했어요. 백업 화면에서 엑셀로 받아 주세요.')}}
 function move(o,s){const a=o.doc[o.k],n=a.indexOf(o.x),j=n+s;if(j<0||j>=a.length)return;[a[n],a[j]]=[a[j],a[n]];save(o.c,o.d);render(true)}
 M.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](ctx(b),b)});
 document.querySelector('nav').addEventListener('click',e=>{const v=e.target.dataset.v;if(v)go(v)});
