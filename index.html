@@ -6,17 +6,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="월급, 고정비, 저축을 달마다 정리하는 개인 장부">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#ffe3dc">
+<meta name="theme-color" content="#f6e5b3">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@500;800&family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
-<header><b>햇반장</b><nav aria-label="화면"><button data-v="month">월별</button><button data-v="assets">자산</button><button data-v="plans">저축계획</button><button data-v="backup">백업</button></nav><span id="st" role="status">불러오는 중…</span></header>
-<main id="m" inert><p style="margin-top:32px">장부를 불러오고 있어요.</p></main>
+<header><b>햇반장</b><span id="st" role="status">불러오는 중…</span></header>
+<main id="m" inert></main>
+<nav aria-label="화면"><button data-v="month">월별</button><button data-v="assets">자산</button><button data-v="plans">계획</button><button data-v="backup">백업</button></nav>
 <div id="toast" role="status" hidden></div>
 </body>
 </html>

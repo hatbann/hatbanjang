@@ -41,47 +41,48 @@ function row(c,x,extra=''){
 const list=(c,id,k,a,cls='')=>`<div class="${cls}" data-c="${c}" data-d="${esc(id)}" data-k="${k}"><ul>${a.map(x=>row(c,x,k)).join('')}</ul><button class="add" data-a="add">+ 항목 추가</button></div>`;
 const cnt=a=>`${a.filter(x=>x.done).length}/${a.length} 완료`;
 
+const BOWL=`<svg viewBox="40 8 310 222" aria-hidden="true"><ellipse cx="195" cy="221" rx="108" ry="8" fill="#e6d094"/><path d="M78 112C74 72 104 52 130 50C142 24 178 14 202 24C232 10 266 30 270 54C300 58 318 82 312 112Z" fill="#fffdf8"/><path d="M232 22C258 26 268 42 270 54C300 58 318 82 312 112H258C276 84 262 46 232 22Z" fill="#f1e9d8"/><g fill="none" stroke="#e4dac4" stroke-width="4" stroke-linecap="round"><path d="M126 78l10-5M168 52l10 4M206 74l11-3M240 60l8 6M152 94l11 2M274 88l10-4"/></g><path d="M56 106H334C334 166 292 214 244 218H146C98 214 56 166 56 106Z" fill="#bb5f4f"/><path d="M270 106H334C334 166 292 214 244 218H206C250 196 274 154 270 106Z" fill="#a55143"/><rect x="50" y="100" width="290" height="14" rx="7" fill="#d08472"/></svg>`;
+const bowl=label=>`<div class="bowl">${BOWL}<div>${label}<strong id="rice"></strong></div></div>`;
+const page=(hero,body,rice)=>`<div class="hero">${hero}</div><div class="sheet">${rice?`<button class="grip" data-a="fold" aria-expanded="${!M.classList.contains('fold')}">${M.classList.contains('fold')?'밥그릇 펼치기':'밥그릇 접기'}</button>`:'<div style="height:24px"></div>'}${due()}${body}</div>`;
+const pager=(act,ks,k,label,last)=>{const i=ks.indexOf(k),b=(id,t,l)=>`<button data-a="${act}" data-id="${esc(id||'')}" aria-label="${l}" ${id?'':'disabled'}>${t}</button>`;return`<div class="pager">${b(ks[i-1],'‹','이전')}<span>${esc(label)}</span>${ks[i+1]||!last?b(ks[i+1],'›','다음'):last}</div>`};
+const due=()=>{const a=age();return view!=='backup'&&keys('months').length&&(a===null||a>=every())?`<div id="due"><span>${a===null?'엑셀 백업을 아직 받지 않았어요.':`백업한 지 ${a}일 지났어요.`}</span><button data-a="tobackup">백업하러 가기</button></div>`:''};
 function vMonth(){
-  const ks=keys('months');if(!ks.length)return`<h1>첫 달을 만들어 볼까요?</h1><p>월급과 고정비를 적으면 저축할 수 있는 돈을 계산해요.</p><div class="act"><button class="pri" data-a="newmonth">${kn(today().slice(0,7))} 만들기</button><button data-a="tobackup">백업 파일 불러오기</button></div>`;
+  const ks=keys('months');if(!ks.length)return page(`<h1>첫 달을 만들어 볼까요?</h1>${BOWL}`,`<p>월급과 고정비를 적으면 저축할 수 있는 돈을 계산해요.</p><div class="act"><button class="pri" data-a="newmonth">${kn(today().slice(0,7))} 만들기</button><button data-a="tobackup">백업 파일 불러오기</button></div>`);
   if(!S.months[mon])mon=S.months[today().slice(0,7)]?today().slice(0,7):ks.at(-1);
   const d=S.months[mon],nx=next(ks.at(-1));
-  return`<div class="chips">${ks.map(k=>`<button data-a="mon" data-id="${esc(k)}" aria-pressed="${k===mon}">${ks.length>12||k.endsWith('-01')||k===ks[0]?esc(kn(k)):+k.slice(5)+'월'}</button>`).join('')}<button data-a="newmonth">+ ${+nx.slice(5)}월 만들기</button></div>
-  <h1 id="big"></h1><p class="mut">단위는 만원이에요. 금액 칸에 12+3.5처럼 적으면 더해 줘요.</p>
-  <div class="bar" aria-hidden="true"><i class="t" id="b1"></i><i class="c" id="b2"></i></div>
-  <div class="key" data-c="months" data-d="${esc(mon)}"><div><span>월급</span><input data-f="salary" data-n inputmode="decimal" aria-label="월급" value="${esc(d.salary)}"></div><div class="a"><span>나갈 돈</span><strong id="k1"></strong></div><div class="b"><span>저축</span><strong id="k2"></strong></div><div><span>남는 돈</span><strong id="k3"></strong></div></div>
+  return page(`${pager('mon',ks,mon,kn(mon),`<button data-a="newmonth">+ ${+nx.slice(5)}월</button>`)}<h1 id="big"></h1>${bowl('다 넣고 남는 돈')}`,`<div class="key" data-c="months" data-d="${esc(mon)}"><div><span>월급</span><input data-f="salary" data-n inputmode="decimal" aria-label="월급" value="${esc(d.salary)}"></div><div><span>나갈 돈</span><strong id="k1"></strong></div><div class="b"><span>저축</span><strong id="k2"></strong></div><div><span>남는 돈</span><strong id="k3"></strong></div></div>
   <div class="cols"><section><div class="hd"><h2>나갈 돈</h2><span id="c1"></span></div>${list('months',mon,'items',d.items)}</section>
   <div><section><div class="hd"><h2>저축</h2><span id="c2"></span></div>${list('months',mon,'saves',d.saves,'sv')}</section>
   <section><div class="hd"><h2>주고받을 돈 (원)</h2><span id="c3"></span></div>${list('months',mon,'ledger',d.ledger)}</section>
   <section data-c="months" data-d="${esc(mon)}"><div class="hd"><h2>메모</h2></div><textarea data-f="note" aria-label="메모" placeholder="이 달에 기억할 것">${esc(d.note)}</textarea></section></div></div>
   <section class="sec"><div class="hd"><h2>월별 흐름</h2><span>나갈 돈 · 저축 · 저축 가능액</span></div><div class="flow" id="flow"></div></section>
-  <div class="act"><button data-a="copy">엑셀에 붙여넣게 복사</button><button data-a="deldoc" data-c="months" data-d="${esc(mon)}">${esc(kn(mon))} 삭제</button></div>`}
+  <div class="act"><button data-a="copy">엑셀에 붙여넣게 복사</button><button data-a="deldoc" data-c="months" data-d="${esc(mon)}">${esc(kn(mon))} 삭제</button></div><p class="mut" style="margin-top:14px">단위는 만원이에요. 금액 칸에 12+3.5처럼 적으면 더해 줘요.</p>`,1)}
 function vAssets(){
   const ks=keys('snaps');if(!S.snaps[snap])snap=ks.at(-1)||'';const d=S.snaps[snap];
   const form=`<div class="act"><label class="fld">기준 달<input type="month" id="newsnap" placeholder="2027-01" value="${today().slice(0,7)}"></label><button class="pri" data-a="newsnap">자산 기록 추가</button>${d?`<button data-a="deldoc" data-c="snaps" data-d="${esc(snap)}">${esc(kn(snap))} 기록 삭제</button>`:''}</div>`;
-  if(!d)return`<h1>자산 기록이 아직 없어요</h1><p>지금 통장 잔액을 적어 두면 달마다 얼마나 늘었는지 보여요.</p>${form}`;
-  return`<div class="chips">${ks.map(k=>`<button data-a="snap" data-id="${esc(k)}" aria-pressed="${k===snap}">${esc(kn(k))}</button>`).join('')}</div><h1 id="big"></h1><p id="dl"></p>
-  <div class="cols" style="margin-top:20px"><section><div class="hd"><h2>통장별 금액 (만원)</h2><span>이전 기록과 차이</span></div><div class="asset" data-c="snaps" data-d="${esc(snap)}" data-k="items"><ul>${d.items.map(x=>`<li class="row" data-i="${esc(x.id)}"><input ${at(x,'name','이름')} placeholder="통장 이름"><input class="n" data-n inputmode="decimal" ${at(x,'amt','금액')} placeholder="0"><small></small><button data-a="del" aria-label="삭제">×</button><div class="g"><i class="t"></i></div></li>`).join('')}</ul><button class="add" data-a="add">+ 항목 추가</button></div></section>
-  <div><section><div class="hd"><h2>전체 자산 흐름</h2></div><div class="flow" id="flow"></div></section><section data-c="snaps" data-d="${esc(snap)}"><div class="hd"><h2>메모</h2></div><textarea data-f="note" aria-label="메모">${esc(d.note)}</textarea></section></div></div>${form}`}
-function vPlans(){return`<h1>저축계획</h1><p class="mut">끝난 단계는 체크하면 진하게 칠해져요.</p><div class="plans">${plans().map(id=>{const d=S.plans[id];return`<section><div class="hd" data-c="plans" data-d="${esc(id)}"><input data-f="title" aria-label="계획 이름" value="${esc(d.title)}"><span>${cnt(d.rows)}</span></div>${list('plans',id,'rows',d.rows,'sv')}<div data-c="plans" data-d="${esc(id)}" style="margin-top:6px"><textarea data-f="note" aria-label="메모" placeholder="메모" style="min-height:52px">${esc(d.note)}</textarea></div><div class="act"><button data-a="deldoc" data-c="plans" data-d="${esc(id)}">계획 삭제</button></div></section>`}).join('')}</div><div class="act"><button class="pri" data-a="newplan">+ 계획 추가</button></div>`}
+  if(!d)return page(`<h1>자산 기록이 아직 없어요</h1>${BOWL}`,`<p>지금 통장 잔액을 적어 두면 달마다 얼마나 늘었는지 보여요.</p>${form}`);
+  return page(`${pager('snap',ks,snap,kn(snap))}<h1 id="big"></h1>${bowl('전체 자산')}`,`<p class="mut" id="dl" style="text-align:center;margin:auto"></p><div class="cols"><section><div class="hd"><h2>통장별 금액 (만원)</h2><span>이전 기록과 차이</span></div><div class="asset" data-c="snaps" data-d="${esc(snap)}" data-k="items"><ul>${d.items.map(x=>`<li class="row" data-i="${esc(x.id)}"><input ${at(x,'name','이름')} placeholder="통장 이름"><input class="n" data-n inputmode="decimal" ${at(x,'amt','금액')} placeholder="0"><small></small><button data-a="del" aria-label="삭제">×</button><div class="g"><i class="t"></i></div></li>`).join('')}</ul><button class="add" data-a="add">+ 항목 추가</button></div></section>
+  <div><section><div class="hd"><h2>전체 자산 흐름</h2></div><div class="flow" id="flow"></div></section><section data-c="snaps" data-d="${esc(snap)}"><div class="hd"><h2>메모</h2></div><textarea data-f="note" aria-label="메모">${esc(d.note)}</textarea></section></div></div>${form}`,1)}
+function vPlans(){return page(`<h1>저축계획</h1><p style="margin:4px auto">끝난 단계는 체크하면 색이 칠해져요.</p>`,`<div class="plans">${plans().map(id=>{const d=S.plans[id];return`<section><div class="hd" data-c="plans" data-d="${esc(id)}"><input data-f="title" aria-label="계획 이름" value="${esc(d.title)}"><span>${cnt(d.rows)}</span></div>${list('plans',id,'rows',d.rows,'sv')}<div data-c="plans" data-d="${esc(id)}" style="margin-top:6px"><textarea data-f="note" aria-label="메모" placeholder="메모" style="min-height:52px">${esc(d.note)}</textarea></div><div class="act"><button data-a="deldoc" data-c="plans" data-d="${esc(id)}">계획 삭제</button></div></section>`}).join('')}</div><div class="act"><button class="pri" data-a="newplan">+ 계획 추가</button></div>`)}
 const age=()=>{const l=S.settings.main?.lastBackup;return l?Math.round((new Date(today())-new Date(l))/864e5):null};
 const every=()=>+(S.settings.main?.every||30);
-function vBackup(){const a=age();return`<h1>${a===null?'아직 백업하지 않았어요':a===0?'오늘 백업했어요':`마지막 백업은 ${a}일 전이에요`}</h1><p>기록은 지금 쓰는 이 브라우저에만 있어요. 방문 기록이나 사이트 데이터를 지우면 함께 사라지니 엑셀 백업을 꼭 받아 두세요.</p>
+function vBackup(){const a=age();return page(`<h1>${a===null?'아직 백업하지 않았어요':a===0?'오늘 백업했어요':`마지막 백업은 ${a}일 전이에요`}</h1>`,`<p>기록은 지금 쓰는 이 브라우저에만 있어요. 방문 기록이나 사이트 데이터를 지우면 함께 사라지니 엑셀 백업을 꼭 받아 두세요.</p>
   <div class="cols" style="margin-top:24px"><section><div class="hd"><h2>엑셀로 내려받기</h2></div><p>달마다 시트 하나씩, 자산과 저축계획까지 담아요. 완료한 항목은 진한 배경색으로 칠해요.</p><div class="act"><button class="pri" data-a="xlsx">엑셀 백업 받기</button><label class="fld">백업 알림<select id="every" data-every>${[[7,'매주'],[14,'2주마다'],[30,'매달'],[90,'3달마다']].map(([v,t])=>`<option value="${v}" ${v===every()?'selected':''}>${t}</option>`).join('')}</select></label></div><p class="mut" id="msg">${esc(note)}</p></section>
   <section><div class="hd"><h2>백업에서 되돌리기</h2></div><p>이 앱에서 받은 파일로 되살려요. 내려받은 엑셀에서 직접 고친 내용은 반영되지 않아요.</p><div class="act"><label class="file" for="file">백업 파일 고르기</label><input type="file" id="file" accept=".xlsx" style="position:absolute;opacity:0;width:1px;min-height:1px"></div>
-  ${restore?`<p><b>${esc(restore.date)} 백업</b>에 기록 ${Object.keys(restore.docs).length}개가 있어요. 같은 달과 계획은 백업 내용으로 덮어쓰고, 백업에 없는 기록은 그대로 둬요.</p><div class="act"><button class="pri" data-a="dorestore">덮어쓰고 되돌리기</button><button data-a="norestore">취소</button></div>`:''}</section></div>`}
+  ${restore?`<p><b>${esc(restore.date)} 백업</b>에 기록 ${Object.keys(restore.docs).length}개가 있어요. 같은 달과 계획은 백업 내용으로 덮어쓰고, 백업에 없는 기록은 그대로 둬요.</p><div class="act"><button class="pri" data-a="dorestore">덮어쓰고 되돌리기</button><button data-a="norestore">취소</button></div>`:''}</section></div>`)}
 
 /* numbers that change while typing, without touching the fields */
 function paint(){
-  const q=(i,t)=>$(i)&&($(i).textContent=t),w=(i,v)=>$(i)&&($(i).style.width=Math.max(0,v)+'%');
-  if(view==='month'&&S.months[mon]){const d=S.months[mon],c=calc(d),b=Math.max(c.pay,c.fix+c.sv,1);
+  const q=(i,t)=>$(i)&&($(i).textContent=t);
+  if(view==='month'&&S.months[mon]){const d=S.months[mon],c=calc(d);
     q('big',c.left<0?`${+mon.slice(5)}월은 ${f(-c.left)}만원 모자라요`:`${+mon.slice(5)}월엔 ${f(c.avail)}만원 저축할 수 있어요`);
-    q('k1',f(c.fix));q('k2',f(c.sv));q('k3',f(c.left));w('b1',c.fix/b*100);w('b2',c.sv/b*100);
+    q('k1',f(c.fix));q('k2',f(c.sv));q('k3',f(c.left));q('rice',f(c.left)+'만원');
     q('c1',cnt(d.items));q('c2',cnt(d.saves));
     const g=v=>sum(d.ledger.filter(x=>(x.dir||'in')===v)),n=r2(g('in')-g('out'));q('c3',n<0?`정산하면 ${f(-n)}원 줄 돈`:`정산하면 ${f(n)}원 받을 돈`);
     const ks=keys('months').slice(-12),mx=Math.max(1,...ks.map(k=>{const c=calc(S.months[k]);return Math.max(c.pay,c.fix+c.sv)}));
     $('flow').innerHTML=ks.map(k=>{const c=calc(S.months[k]);return`<button data-a="mon" data-id="${esc(k)}"><span>${esc(k.replace('-','.'))}</span><span class="tr"><i class="t" style="width:${c.fix/mx*100}%"></i><i class="c" style="width:${c.sv/mx*100}%"></i></span><b>${f(c.avail)}</b></button>`}).join('')}
   if(view==='assets'&&S.snaps[snap]){const ks=keys('snaps'),d=S.snaps[snap],t=sum(d.items),p=S.snaps[ks[ks.indexOf(snap)-1]],dep=sum(d.items.filter(x=>/보증금/.test(x.name)));
-    q('big',`전체 자산 ${f(t)}만원`);const df=p&&r2(t-sum(p.items));q('dl',[p&&`이전 기록보다 ${f(Math.abs(df))}만원 ${df<0?'줄었어요':'늘었어요'}.`,dep&&`보증금을 빼면 ${f(t-dep)}만원이에요.`].filter(Boolean).join(' '));
+    q('rice',f(t)+'만원');const df=p&&r2(t-sum(p.items));q('big',!p?`${kn(snap)} 자산이에요`:df?`이전보다 ${f(Math.abs(df))}만원 ${df<0?'줄었어요':'늘었어요'}`:'이전 기록과 같아요');q('dl',[dep&&`보증금을 빼면 ${f(t-dep)}만원이에요.`].filter(Boolean).join(' '));
     const mx=Math.max(1,...d.items.map(x=>+x.amt||0));
     d.items.forEach(x=>{const e=M.querySelector(`.asset [data-i="${CSS.escape(x.id)}"]`);if(!e)return;const o=p?.items.find(y=>y.name===x.name),v=o&&r2((+x.amt||0)-(+o.amt||0));e.querySelector('small').textContent=p?o?(v>0?'+':'')+f(v):'새 항목':'';e.querySelector('.g i').style.width=Math.max(0,(+x.amt||0)/mx*100)+'%'});
     const T=Math.max(1,...ks.map(k=>sum(S.snaps[k].items)));
@@ -91,11 +92,10 @@ let stale=false;
 function render(force){
   if(!COL.every(c=>live[c]!==undefined))return;
   if(!force&&M.contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!/checkbox|file/.test(document.activeElement.type)){stale=true;return}
-  stale=false;const ready=COL.every(c=>live[c]),a=age(),has=keys('months').length,sx=M.querySelector('.chips')?.scrollLeft;
+  stale=false;const ready=COL.every(c=>live[c]);
   M.inert=!ready;
-  M.innerHTML=(view!=='backup'&&has&&(a===null||a>=every())?`<div id="due"><span>${a===null?'엑셀 백업을 아직 받지 않았어요.':`백업한 지 ${a}일 지났어요.`}</span><button data-a="tobackup">백업하러 가기</button></div>`:'')+({month:vMonth,assets:vAssets,plans:vPlans,backup:vBackup}[view])();
+  M.innerHTML=({month:vMonth,assets:vAssets,plans:vPlans,backup:vBackup}[view])();
   document.querySelectorAll('nav button').forEach(b=>b.dataset.v===view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
-  const ch=M.querySelector('.chips');if(ch){if(sx!=null)ch.scrollLeft=sx;const p=ch.querySelector('[aria-pressed=true]');if(p){const l=p.offsetLeft-ch.offsetLeft;if(l<ch.scrollLeft||l+p.offsetWidth>ch.scrollLeft+ch.clientWidth)ch.scrollLeft=l-60}}
   paint();status()}
 function go(v){view=v;note='';restore=null;try{location.hash=v}catch{}render(true);scrollTo(0,0);if(v==='backup')lib().catch(()=>{})}
 
@@ -122,6 +122,7 @@ function newMonth(){
   S.months[id]=p?{salary:p.salary,items:roll(p.items),saves:roll(p.saves),ledger:roll(p.ledger,1),note:''}:{salary:null,items:[],saves:[],ledger:[],note:''};
   mon=id;save('months',id,0);keep();render(true);toast(p?`${kn(id)}을 만들었어요. 지난달 항목을 가져왔어요.`:`${kn(id)}을 만들었어요.`)}
 const A={
+  fold(){const y=M.classList.toggle('fold');ls('hatbanjang-fold',y?'1':'0');scrollTo(0,0);render(true);M.querySelector('.grip')?.focus({preventScroll:true})},
   more(o){const k=o.c+o.i;open.has(k)?open.delete(k):open.add(k);render(true)},
   add(o){const x={id:uid(),name:'',amt:o.c==='plans'?'':null,done:false};if(o.k==='ledger')x.dir='in';o.doc[o.k].push(x);save(o.c,o.d);render(true);M.querySelector(`[data-i="${x.id}"] [data-f=name]`)?.focus()},
   del(o){const a=o.doc[o.k],n=a.indexOf(o.x),x=o.x;a.splice(n,1);save(o.c,o.d,0);render(true);toast(`${x.name||'항목'} 삭제함`,()=>{const l=S[o.c][o.d]?.[o.k];if(l){l.splice(n,0,x);save(o.c,o.d,0)}})},
@@ -185,4 +186,5 @@ function start(store){db=store;
     live[c]=was||ok;if(COL.every(c=>live[c])){clearTimeout(t);late=false}if(ch)render();status()
   },()=>{clearTimeout(t);M.inert=true;failed='연결이 끊겼어요. 페이지를 새로 열어 주세요.';status()});
 }
+if(ls('hatbanjang-fold')==='1')M.classList.add('fold');
 start(store);
