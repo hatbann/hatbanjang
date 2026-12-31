@@ -4,5 +4,4 @@
 *adminsdk*.json
 .env*
 *-debug.log
-.firebase/
 node_modules/

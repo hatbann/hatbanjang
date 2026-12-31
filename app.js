@@ -1,4 +1,4 @@
-import {configured,connect,signIn,logOut} from './backend.js';
+import {store,keep} from './storage.js';
 
 const $=i=>document.getElementById(i),M=$('m'),COL=['months','snaps','plans','settings'];
 const S={months:{},snaps:{},plans:{},settings:{}},live={},open=new Set,dirty=new Set,busy=new Set,timers={};
@@ -18,7 +18,7 @@ const calc=d=>{const fix=sum(d.items),sv=sum(d.saves),pay=+d.salary||0;return{pa
 const ls=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch{return null}};
 
 /* ---------- saving ---------- */
-function status(){$('st').textContent=failed||(!navigator.onLine?'오프라인: 연결되면 저장해요':dirty.size||busy.size?'저장 중…':late?'서버에 연결하지 못했어요':COL.every(c=>live[c])?'저장됨':'불러오는 중…')}
+function status(){$('st').textContent=failed||(dirty.size||busy.size?'저장 중…':late?'서버에 연결하지 못했어요':COL.every(c=>live[c])?'저장됨':'불러오는 중…')}
 function save(c,id,wait=600){const p=c+'/'+id;dirty.add(p);clearTimeout(timers[p]);timers[p]=setTimeout(()=>push(p),wait);status()}
 async function push(p){
   if(busy.has(p)||!dirty.has(p))return;
@@ -28,8 +28,6 @@ async function push(p){
   busy.delete(p);if(ok&&dirty.has(p))push(p);status()}
 const flush=()=>dirty.forEach(push);
 addEventListener('pagehide',flush);document.addEventListener('visibilitychange',()=>document.hidden&&flush());
-
-for(const e of ['online','offline'])addEventListener(e,()=>db&&status());
 
 /* ---------- views ---------- */
 const at=(x,k,l)=>`data-f="${k}" aria-label="${l}" value="${esc(x[k])}"`;
@@ -44,7 +42,7 @@ const list=(c,id,k,a,cls='')=>`<div class="${cls}" data-c="${c}" data-d="${esc(i
 const cnt=a=>`${a.filter(x=>x.done).length}/${a.length} 완료`;
 
 function vMonth(){
-  const ks=keys('months');if(!ks.length)return`<h1>첫 달을 만들어 볼까요?</h1><p>월급과 고정비를 적으면 저축할 수 있는 돈을 계산해요.</p><div class="act"><button class="pri" data-a="newmonth">${kn(today().slice(0,7))} 만들기</button></div>`;
+  const ks=keys('months');if(!ks.length)return`<h1>첫 달을 만들어 볼까요?</h1><p>월급과 고정비를 적으면 저축할 수 있는 돈을 계산해요.</p><div class="act"><button class="pri" data-a="newmonth">${kn(today().slice(0,7))} 만들기</button><button data-a="tobackup">백업 파일 불러오기</button></div>`;
   if(!S.months[mon])mon=S.months[today().slice(0,7)]?today().slice(0,7):ks.at(-1);
   const d=S.months[mon],nx=next(ks.at(-1));
   return`<div class="chips">${ks.map(k=>`<button data-a="mon" data-id="${esc(k)}" aria-pressed="${k===mon}">${ks.length>12||k.endsWith('-01')||k===ks[0]?esc(kn(k)):+k.slice(5)+'월'}</button>`).join('')}<button data-a="newmonth">+ ${+nx.slice(5)}월 만들기</button></div>
@@ -56,7 +54,7 @@ function vMonth(){
   <section><div class="hd"><h2>주고받을 돈 (원)</h2><span id="c3"></span></div>${list('months',mon,'ledger',d.ledger)}</section>
   <section data-c="months" data-d="${esc(mon)}"><div class="hd"><h2>메모</h2></div><textarea data-f="note" aria-label="메모" placeholder="이 달에 기억할 것">${esc(d.note)}</textarea></section></div></div>
   <section class="sec"><div class="hd"><h2>월별 흐름</h2><span>나갈 돈 · 저축 · 저축 가능액</span></div><div class="flow" id="flow"></div></section>
-  <div class="act"><button data-a="deldoc" data-c="months" data-d="${esc(mon)}">${esc(kn(mon))} 삭제</button></div>`}
+  <div class="act"><button data-a="copy">엑셀에 붙여넣게 복사</button><button data-a="deldoc" data-c="months" data-d="${esc(mon)}">${esc(kn(mon))} 삭제</button></div>`}
 function vAssets(){
   const ks=keys('snaps');if(!S.snaps[snap])snap=ks.at(-1)||'';const d=S.snaps[snap];
   const form=`<div class="act"><label class="fld">기준 달<input type="month" id="newsnap" placeholder="2027-01" value="${today().slice(0,7)}"></label><button class="pri" data-a="newsnap">자산 기록 추가</button>${d?`<button data-a="deldoc" data-c="snaps" data-d="${esc(snap)}">${esc(kn(snap))} 기록 삭제</button>`:''}</div>`;
@@ -66,11 +64,11 @@ function vAssets(){
   <div><section><div class="hd"><h2>전체 자산 흐름</h2></div><div class="flow" id="flow"></div></section><section data-c="snaps" data-d="${esc(snap)}"><div class="hd"><h2>메모</h2></div><textarea data-f="note" aria-label="메모">${esc(d.note)}</textarea></section></div></div>${form}`}
 function vPlans(){return`<h1>저축계획</h1><p class="mut">끝난 단계는 체크하면 진하게 칠해져요.</p><div class="plans">${plans().map(id=>{const d=S.plans[id];return`<section><div class="hd" data-c="plans" data-d="${esc(id)}"><input data-f="title" aria-label="계획 이름" value="${esc(d.title)}"><span>${cnt(d.rows)}</span></div>${list('plans',id,'rows',d.rows,'sv')}<div data-c="plans" data-d="${esc(id)}" style="margin-top:6px"><textarea data-f="note" aria-label="메모" placeholder="메모" style="min-height:52px">${esc(d.note)}</textarea></div><div class="act"><button data-a="deldoc" data-c="plans" data-d="${esc(id)}">계획 삭제</button></div></section>`}).join('')}</div><div class="act"><button class="pri" data-a="newplan">+ 계획 추가</button></div>`}
 const age=()=>{const l=S.settings.main?.lastBackup;return l?Math.round((new Date(today())-new Date(l))/864e5):null};
-const every=()=>+(S.settings.main?.every||30);
-function vBackup(){const a=age();return`<h1>${a===null?'아직 백업하지 않았어요':a===0?'오늘 백업했어요':`마지막 백업은 ${a}일 전이에요`}</h1><p>장부는 브라우저 캐시가 아니라 내 Firebase에 저장돼서 캐시를 지워도 남아 있어요. 엑셀 백업은 만약을 위한 사본이에요.</p>
+const every=()=>+(S.settings.main?.every||7);
+function vBackup(){const a=age();return`<h1>${a===null?'아직 백업하지 않았어요':a===0?'오늘 백업했어요':`마지막 백업은 ${a}일 전이에요`}</h1><p>기록은 지금 쓰는 이 브라우저에만 있어요. 방문 기록이나 사이트 데이터를 지우면 함께 사라지니 엑셀 백업을 꼭 받아 두세요.</p>
   <div class="cols" style="margin-top:24px"><section><div class="hd"><h2>엑셀로 내려받기</h2></div><p>달마다 시트 하나씩, 자산과 저축계획까지 담아요. 완료한 항목은 진한 배경색으로 칠해요.</p><div class="act"><button class="pri" data-a="xlsx">엑셀 백업 받기</button><label class="fld">백업 알림<select id="every" data-every>${[[7,'매주'],[14,'2주마다'],[30,'매달'],[90,'3달마다']].map(([v,t])=>`<option value="${v}" ${v===every()?'selected':''}>${t}</option>`).join('')}</select></label></div><p class="mut" id="msg">${esc(note)}</p></section>
   <section><div class="hd"><h2>백업에서 되돌리기</h2></div><p>이 앱에서 받은 파일로 되살려요. 내려받은 엑셀에서 직접 고친 내용은 반영되지 않아요.</p><div class="act"><label class="file" for="file">백업 파일 고르기</label><input type="file" id="file" accept=".xlsx" style="position:absolute;opacity:0;width:1px;min-height:1px"></div>
-  ${restore?`<p><b>${esc(restore.date)} 백업</b>에 기록 ${Object.keys(restore.docs).length}개가 있어요. 같은 달과 계획은 백업 내용으로 덮어쓰고, 백업에 없는 기록은 그대로 둬요.</p><div class="act"><button class="pri" data-a="dorestore">덮어쓰고 되돌리기</button><button data-a="norestore">취소</button></div>`:''}</section></div><div class="act sec"><button data-a="logout">로그아웃</button></div>`}
+  ${restore?`<p><b>${esc(restore.date)} 백업</b>에 기록 ${Object.keys(restore.docs).length}개가 있어요. 같은 달과 계획은 백업 내용으로 덮어쓰고, 백업에 없는 기록은 그대로 둬요.</p><div class="act"><button class="pri" data-a="dorestore">덮어쓰고 되돌리기</button><button data-a="norestore">취소</button></div>`:''}</section></div>`}
 
 /* numbers that change while typing, without touching the fields */
 function paint(){
@@ -122,7 +120,7 @@ function newMonth(){
   const step=s=>{const m=/(\d+)\/(\d+)/.exec(s||'');return m?+m[1]>=+m[2]?null:s.replace(m[0],+m[1]+1+'/'+m[2]):s};
   const roll=(a,led)=>a.flatMap(x=>{const memo=step(x.memo),name=step(x.name);if(memo===null||name===null||/마지막/.test(x.memo||''))return[];if(led&&x.done&&x.dir!=='later')return[];const inst=/\d+\/\d+/.test(memo||'');return[{...x,id:uid(),memo:memo||'',name:name||'',done:false,orig:inst||led?x.orig??null:null}]});
   S.months[id]=p?{salary:p.salary,items:roll(p.items),saves:roll(p.saves),ledger:roll(p.ledger,1),note:''}:{salary:null,items:[],saves:[],ledger:[],note:''};
-  mon=id;save('months',id,0);render(true);toast(p?`${kn(id)}을 만들었어요. 지난달 항목을 가져왔어요.`:`${kn(id)}을 만들었어요.`)}
+  mon=id;save('months',id,0);keep();render(true);toast(p?`${kn(id)}을 만들었어요. 지난달 항목을 가져왔어요.`:`${kn(id)}을 만들었어요.`)}
 const A={
   more(o){const k=o.c+o.i;open.has(k)?open.delete(k):open.add(k);render(true)},
   add(o){const x={id:uid(),name:'',amt:o.c==='plans'?'':null,done:false};if(o.k==='ledger')x.dir='in';o.doc[o.k].push(x);save(o.c,o.d);render(true);M.querySelector(`[data-i="${x.id}"] [data-f=name]`)?.focus()},
@@ -133,9 +131,15 @@ const A={
   newsnap(){const id=$('newsnap').value.trim();if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(id))return toast('기준 달을 2027-01처럼 적어 주세요.');if(!S.snaps[id]){const l=keys('snaps').filter(k=>k<id).at(-1);S.snaps[id]={items:(S.snaps[l]?.items||[]).map(x=>({...x,id:uid()})),note:''};save('snaps',id,0)}snap=id;render(true)},
   newplan(){const id=uid();S.plans[id]={title:'새 계획',order:Date.now(),rows:[],note:''};save('plans',id,0);render(true)},
   deldoc(_,b){const{c,d}=b.dataset,x=S[c][d];delete S[c][d];save(c,d,0);render(true);toast('삭제했어요',()=>{S[c][d]=x;if(c==='months')mon=d;if(c==='snaps')snap=d;save(c,d,0)})},
-  xlsx:backup,async logout(){for(const p of [...dirty])await push(p);if((dirty.size||busy.size)&&!confirm('아직 저장되지 않은 내용이 있어요. 그래도 로그아웃할까요?'))return;await logOut()},norestore(){restore=null;render(true)},
-  dorestore(){for(const[p,d]of Object.entries(restore.docs)){const[c,id]=p.split('/');S[c][id]=norm(c,d);save(c,id,0)}note='백업 내용으로 되돌렸어요.';restore=null;render(true)}
+  xlsx:backup,copy:copyMonth,norestore(){restore=null;render(true)},
+  dorestore(){for(const[p,d]of Object.entries(restore.docs)){const[c,id]=p.split('/');S[c][id]=norm(c,d);save(c,id,0)}if(!S.settings.main?.lastBackup){S.settings.main={...S.settings.main,lastBackup:restore.date};save('settings','main',0)}keep();note='백업 내용으로 되돌렸어요.';restore=null;render(true)}
 };
+async function copyMonth(){
+  const d=S.months[mon],c=calc(d),L=(t,a)=>[[t,'금액','원래금액','비고','완료'],...a.map(x=>[x.name,x.amt,x.orig,x.memo,x.done?'완료':''])];
+  const rows=[[kn(mon)],['월급',c.pay],[],...L('나갈 돈(만원)',d.items),['총 나갈 돈',c.fix],[],...L('저축(만원)',d.saves),['총 저축',c.sv],['저축 가능',c.avail],['남는 돈',c.left],[],['주고받을 돈(원)','금액','구분','비고','완료'],...d.ledger.map(x=>[x.name,x.amt,{in:'받을 돈',out:'줄 돈',later:'다음 달에 받을 돈'}[x.dir||'in'],x.memo,x.done?'완료':''])];
+  // 5/5 같은 비고가 엑셀에서 날짜로 바뀌지 않게 ="5/5"로 넣음
+  const cell=v=>{v=String(v??'').replace(/[\t\r\n]+/g,' ');return/^\d+\/\d+$/.test(v)||(/^[=+@-]/.test(v)&&isNaN(v))?`="${v.replace(/"/g,'""')}"`:v};
+  try{await navigator.clipboard.writeText(rows.map(r=>r.map(cell).join('\t')).join('\n'));toast('복사했어요. 엑셀이나 구글 시트에 붙여넣으세요.')}catch{toast('복사하지 못했어요. 백업 화면에서 엑셀로 받아 주세요.')}}
 function move(o,s){const a=o.doc[o.k],n=a.indexOf(o.x),j=n+s;if(j<0||j>=a.length)return;[a[n],a[j]]=[a[j],a[n]];save(o.c,o.d);render(true)}
 M.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](ctx(b),b)});
 document.querySelector('nav').addEventListener('click',e=>{const v=e.target.dataset.v;if(v)go(v)});
@@ -171,9 +175,8 @@ async function readBackup(file){try{restore=await parse(await file.arrayBuffer()
 /* ---------- start ---------- */
 const H=()=>{const h=location.hash.slice(1);return['month','assets','plans','backup'].includes(h)?h:'month'};view=H();
 addEventListener('hashchange',()=>{if(H()!==view)go(H())});
-function gate(title,text,action,label){document.body.classList.add('gate');M.inert=false;$('st').textContent='';M.innerHTML=`<h1>${title}</h1><p>${text}</p>${label?`<div class="act"><button class="pri" id="gate">${label}</button></div><p id="gmsg" role="alert"></p>`:''}`;if(label)$('gate').onclick=()=>action().catch(e=>{$('gmsg').textContent=/popup-closed|cancelled/.test(e.code||'')?'로그인 창이 닫혔어요. 다시 눌러 주세요.':'로그인하지 못했어요. ('+(e.code||e.message)+')'})}
 dl={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}};
-function start(store){db=store;document.body.classList.remove('gate');M.inert=true;M.innerHTML='<p style="margin-top:32px">장부를 불러오고 있어요.</p>';status();
+function start(store){db=store;
   const t=setTimeout(()=>{late=true;status();if(!COL.every(c=>live[c]!==undefined))M.innerHTML='<h1>아직 연결하지 못했어요</h1><p>연결되면 자동으로 불러올게요.</p>'},10000);
   for(const c of COL)db.collection(c).onSnapshot(q=>{
     const ok=!q.metadata.fromCache;if(!ok&&q.empty&&!live[c])return;const was=live[c],seen=new Set;let ch=was===undefined||(ok&&!was);
@@ -182,5 +185,4 @@ function start(store){db=store;document.body.classList.remove('gate');M.inert=tr
     live[c]=was||ok;if(COL.every(c=>live[c])){clearTimeout(t);late=false}if(ch)render();status()
   },()=>{clearTimeout(t);M.inert=true;failed='연결이 끊겼어요. 페이지를 새로 열어 주세요.';status()});
 }
-if(!configured)gate('Firebase 연결이 필요해요','README의 설정 순서대로 <code>config.js</code>를 채우면 바로 쓸 수 있어요.');
-else connect({onUser:start,onSignedOut:()=>gate('내 돈의 흐름을 한눈에','월급에서 나갈 돈을 빼고, 얼마나 저축할지 정하는 나만의 장부예요.',signIn,'구글로 로그인')});
+start(store);
