@@ -1,0 +1,8 @@
+*.xlsx
+*.csv
+*serviceAccount*.json
+*adminsdk*.json
+.env*
+*-debug.log
+.firebase/
+node_modules/
