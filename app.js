@@ -57,11 +57,14 @@ function vMonth(){
   <section data-c="months" data-d="${esc(mon)}"><div class="hd"><h2>메모</h2></div><textarea data-f="note" aria-label="메모" placeholder="이 달에 기억할 것">${esc(d.note)}</textarea></section></div></div>
   <section class="sec"><div class="hd"><h2>월별 흐름</h2><span>나갈 돈 · 저축 · 저축 가능액</span></div><div class="flow" id="flow"></div></section>
   <div class="act"><button data-a="copy">엑셀에 붙여넣게 복사</button><button data-a="deldoc" data-c="months" data-d="${esc(mon)}">${esc(kn(mon))} 삭제</button></div><p class="mut" style="margin-top:14px">단위는 만원이에요. 금액 칸에 12+3.5처럼 적으면 더해 줘요.</p>`,1)}
+// 이월: 금액이 적힌 가장 최근의 이전 기록에서, 비어 있는 것만 채움
+const before=id=>keys('snaps').filter(k=>k<id&&S.snaps[k].items.some(x=>x.amt!=null)).at(-1);
+function missing(id){const p=S.snaps[before(id)],d=S.snaps[id];return p&&d?p.items.filter(x=>x.amt!=null&&!d.items.some(y=>y.name===x.name&&y.amt!=null)):[]}
 function vAssets(){
   const ks=keys('snaps');if(!S.snaps[snap])snap=ks.at(-1)||'';const d=S.snaps[snap];
   const form=`<div class="act"><label class="fld">기준 달<input type="month" id="newsnap" placeholder="2027-01" value="${today().slice(0,7)}"></label><button class="pri" data-a="newsnap">자산 기록 추가</button>${d?`<button data-a="deldoc" data-c="snaps" data-d="${esc(snap)}">${esc(kn(snap))} 기록 삭제</button>`:''}</div>`;
   if(!d)return page(`<h1>자산 기록이 아직 없어요</h1>${BOWL}`,`<p>지금 통장 잔액을 적어 두면 달마다 얼마나 늘었는지 보여요.</p>${form}`);
-  return page(`${pager('snap',ks,snap,kn(snap))}<h1 id="big"></h1>${bowl('전체 자산')}`,`<p class="mut" id="dl" style="text-align:center;margin:auto"></p><div class="cols"><section><div class="hd"><h2>통장별 금액 (만원)</h2><span>이전 기록과 차이</span></div><div class="asset" data-c="snaps" data-d="${esc(snap)}" data-k="items"><ul>${d.items.map(x=>`<li class="row" data-i="${esc(x.id)}"><input ${at(x,'name','이름')} placeholder="통장 이름"><input class="n" data-n inputmode="decimal" ${at(x,'amt','금액')} placeholder="0"><small></small><button data-a="del" aria-label="삭제">×</button><div class="g"><i class="t"></i></div></li>`).join('')}</ul><button class="add" data-a="add">+ 항목 추가</button></div></section>
+  return page(`${pager('snap',ks,snap,kn(snap),`<button data-a="nextsnap">+ ${+next(ks.at(-1)).slice(5)}월</button>`)}<h1 id="big"></h1>${bowl('전체 자산')}`,`<p class="mut" id="dl" style="text-align:center;margin:auto"></p>${missing(snap).length?`<div class="act" style="justify-content:center"><button class="${d.items.some(x=>x.amt!=null)?'':'pri'}" data-a="carry">${esc(kn(before(snap)))} 금액 이월하기</button></div>`:''}<div class="cols"><section><div class="hd"><h2>통장별 금액 (만원)</h2><span>이전 기록과 차이</span></div><div class="asset" data-c="snaps" data-d="${esc(snap)}" data-k="items"><ul>${d.items.map(x=>`<li class="row" data-i="${esc(x.id)}"><input ${at(x,'name','이름')} placeholder="통장 이름"><input class="n" data-n inputmode="decimal" ${at(x,'amt','금액')} placeholder="0"><small></small><button data-a="del" aria-label="삭제">×</button><div class="g"><i class="t"></i></div></li>`).join('')}</ul><button class="add" data-a="add">+ 항목 추가</button></div></section>
   <div><section><div class="hd"><h2>전체 자산 흐름</h2></div><div class="flow" id="flow"></div></section><section data-c="snaps" data-d="${esc(snap)}"><div class="hd"><h2>메모</h2></div><textarea data-f="note" aria-label="메모">${esc(d.note)}</textarea></section></div></div>${form}`,1)}
 function vPlans(){return page(`<h1>저축계획</h1><p style="margin:4px auto">끝난 단계는 체크하면 색이 칠해져요.</p>`,`<div class="plans">${plans().map(id=>{const d=S.plans[id];return`<section><div class="hd" data-c="plans" data-d="${esc(id)}"><input data-f="title" aria-label="계획 이름" value="${esc(d.title)}"><span>${cnt(d.rows)}</span></div>${list('plans',id,'rows',d.rows,'sv')}<div data-c="plans" data-d="${esc(id)}" style="margin-top:6px"><textarea data-f="note" aria-label="메모" placeholder="메모" style="min-height:52px">${esc(d.note)}</textarea></div><div class="act"><button data-a="deldoc" data-c="plans" data-d="${esc(id)}">계획 삭제</button></div></section>`}).join('')}</div><div class="act"><button class="pri" data-a="newplan">+ 계획 추가</button></div>`)}
 const age=()=>{const l=S.settings.main?.lastBackup;return l?Math.round((new Date(today())-new Date(l))/864e5):null};
@@ -129,7 +132,9 @@ const A={
   up(o){move(o,-1)},down(o){move(o,1)},
   mon(_,b){mon=b.dataset.id;open.clear();render(true);scrollTo(0,0)},snap(_,b){snap=b.dataset.id;render(true)},
   newmonth:newMonth,tobackup(){go('backup')},
-  newsnap(){const id=$('newsnap').value.trim();if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(id))return toast('기준 달을 2027-01처럼 적어 주세요.');if(!S.snaps[id]){const l=keys('snaps').filter(k=>k<id).at(-1);S.snaps[id]={items:(S.snaps[l]?.items||[]).map(x=>({...x,id:uid()})),note:''};save('snaps',id,0)}snap=id;render(true)},
+  newsnap(){const id=$('newsnap').value.trim();if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(id))return toast('기준 달을 2027-01처럼 적어 주세요.');addSnap(id)},
+  nextsnap(){addSnap(next(keys('snaps').at(-1)))},
+  carry(){const id=snap,old=clone(S.snaps[id]),from=before(id),a=S.snaps[id].items;for(const x of missing(id)){const y=a.find(y=>y.name===x.name);if(y)y.amt=x.amt;else a.push({...x,id:uid()})}S.snaps[id].items=a.filter(x=>x.name||x.amt!=null);save('snaps',id,0);render(true);toast(`${kn(from)} 금액을 가져왔어요`,()=>{S.snaps[id]=old;save('snaps',id,0)})},
   newplan(){const id=uid();S.plans[id]={title:'새 계획',order:Date.now(),rows:[],note:''};save('plans',id,0);render(true)},
   deldoc(_,b){const{c,d}=b.dataset,x=S[c][d];delete S[c][d];save(c,d,0);render(true);toast('삭제했어요',()=>{S[c][d]=x;if(c==='months')mon=d;if(c==='snaps')snap=d;save(c,d,0)})},
   xlsx:backup,copy:copyMonth,norestore(){restore=null;render(true)},
@@ -141,6 +146,9 @@ async function copyMonth(){
   // 5/5 같은 비고가 엑셀에서 날짜로 바뀌지 않게 ="5/5"로 넣음
   const cell=v=>{v=String(v??'').replace(/[\t\r\n]+/g,' ');return/^\d+\/\d+$/.test(v)||(/^[=+@-]/.test(v)&&isNaN(v))?`="${v.replace(/"/g,'""')}"`:v};
   try{await navigator.clipboard.writeText(rows.map(r=>r.map(cell).join('\t')).join('\n'));S.settings.main={...S.settings.main,lastBackup:today()};save('settings','main',0);render(true);toast('복사했어요. 엑셀이나 구글 시트에 붙여넣으세요.')}catch{toast('복사하지 못했어요. 백업 화면에서 엑셀로 받아 주세요.')}}
+function addSnap(id){
+  if(!S.snaps[id]){const l=before(id);S.snaps[id]={items:(S.snaps[l]?.items||[]).map(x=>({...x,id:uid()})),note:''};save('snaps',id,0);if(l)toast(`${kn(l)} 금액을 이월했어요. 바뀐 것만 고치세요.`)}
+  snap=id;render(true)}
 function move(o,s){const a=o.doc[o.k],n=a.indexOf(o.x),j=n+s;if(j<0||j>=a.length)return;[a[n],a[j]]=[a[j],a[n]];save(o.c,o.d);render(true)}
 M.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](ctx(b),b)});
 document.querySelector('nav').addEventListener('click',e=>{const v=e.target.dataset.v;if(v)go(v)});
